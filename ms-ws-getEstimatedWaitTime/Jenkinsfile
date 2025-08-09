@@ -1,0 +1,73 @@
+/*------------------------------------------------------------------------------
+ File Name              : Jenkinsfile
+ Template Author        : Saqab MUKHTAR (saqab.mukhtar@external.engie.com)
+ Template Creation Date : 2022/01/18
+ Template Version       : 0.0.1
+ Top : com
+ Company : engie
+ BU : franceb2c
+ BE : dcp
+ Project : dame
+ Service Provider : core
+ Description : Jenkinsfile for the project consumer-isi-rgpdpurge
+ Updates history :
+ -------+--------+------------+------------------------------------------------
+ Version|  Date  |   Author   | Description
+ -------+--------+------------+------------------------------------------------
+ 0.0.1  |        |            | Initial code release
+ -------+--------+------------+------------------------------------------------
+        |        |            |
+ -------+--------+------------+------------------------------------------------
+------------------------------------------------------------------------------*/
+//All the following variables have to be in lowercase
+BU_NAME = "franceb2c"
+BE_NAME = "dcp"
+PROJECT_NAME = "dame"
+TEAM_NAME = "core"
+MODULE_NAME = "ms-ws-getEstimatedWaitTime"  // Name of the GitHub Repository
+
+pipeline {
+  /* insert Declarative Pipeline here */
+    environment {
+        SONARQUBE= credentials("${PROJECT_NAME}-${TEAM_NAME}-sonarqube")
+        // The above line will automatically generate 3 environment variables : SONARQUBE (user:password), SONARQUBE_USR (user) and SONARQUBE_PSW (password)
+        PROJECT_KEY = "com.engie.${BU_NAME}.${BE_NAME}-${PROJECT_NAME}.${TEAM_NAME}:${MODULE_NAME}"
+        SONAR_URL = "https://sonar.tools.digital.engie.com/sonar/"
+        VERSION = "0.1"
+        GITHUB_URL = "https://github.tools.digital.engie.com/FranceB2CDCPIMSOA/${MODULE_NAME}.git"
+        GIT_CREDENTIALS= 'IWXY58'
+        SONAR_SOURCES = '"."'
+        scannerHome = tool "SonarQube Scanner 4.6.2.2472"   
+    }
+       
+    agent {label "agent-sonarscanner"}
+    stages {
+        stage('Code Quality Analysis') {
+            steps {
+                withSonarQubeEnv("${PROJECT_NAME}-${TEAM_NAME}-sonar") {
+                    sh """
+                        sonar-scanner -X \
+                        -D sonar.login=${SONARQUBE_PSW} \
+                        -D sonar.projectKey=${PROJECT_KEY} \
+                        -D sonar.projectName=${PROJECT_NAME}_${MODULE_NAME} \
+                        -D sonar.projectVersion=${VERSION} \
+                        -D sonar.sources=${SONAR_SOURCES} \
+                        -D sonar.sourceEncoding=UTF-8 \
+                        -D sonar.links.scm=${GITHUB_URL} \
+                        -D sonar.verbose=true \
+                        -D sonar.python.version=3.8
+                    """
+                }
+            }
+        }
+        stage("SonarQube Quality Gate") {
+            steps {
+                withSonarQubeEnv("${PROJECT_NAME}-${TEAM_NAME}-sonar") {
+                    timeout(time: 1, unit: 'MINUTES') {
+                        waitForQualityGate abortPipeline: false
+                    }
+                }
+            }
+        }
+    }
+}
